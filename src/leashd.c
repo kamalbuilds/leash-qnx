@@ -238,6 +238,33 @@ static int serve(gid_t gid) {
     }
 }
 #else
+/* Host transport mirrors the resmgr semantics: many clients, each request judged atomically. */
+static pthread_mutex_t hmx = PTHREAD_MUTEX_INITIALIZER;
+
+static void *host_client(void *arg) {
+    int c = (int)(intptr_t)arg;
+    char req[LEASH_MAX_REQ], reply[LEASH_MAX_REPLY];
+    ssize_t n;
+    size_t have = 0;
+    while ((n = read(c, req + have, sizeof req - 1 - have)) > 0) {
+        have += (size_t)n;
+        req[have] = 0;
+        char *nl;
+        while ((nl = strchr(req, '\n'))) {
+            *nl = 0;
+            pthread_mutex_lock(&hmx);
+            handle(req, -1, reply, sizeof reply);
+            pthread_mutex_unlock(&hmx);
+            if (write(c, reply, strlen(reply)) < 0) break;
+            memmove(req, nl + 1, have - (size_t)(nl + 1 - req) + 1);
+            have = strlen(req);
+        }
+        if (have >= sizeof req - 1) break;
+    }
+    close(c);
+    return NULL;
+}
+
 static int serve(gid_t gid) {
     (void)gid;
     int s = socket(AF_UNIX, SOCK_STREAM, 0);
@@ -249,23 +276,9 @@ static int serve(gid_t gid) {
     for (;;) {
         int c = accept(s, NULL, NULL);
         if (c < 0) continue;
-        char req[LEASH_MAX_REQ], reply[LEASH_MAX_REPLY];
-        ssize_t n;
-        size_t have = 0;
-        while ((n = read(c, req + have, sizeof req - 1 - have)) > 0) {
-            have += (size_t)n;
-            req[have] = 0;
-            char *nl;
-            while ((nl = strchr(req, '\n'))) {
-                *nl = 0;
-                handle(req, -1, reply, sizeof reply);
-                if (write(c, reply, strlen(reply)) < 0) break;
-                memmove(req, nl + 1, have - (size_t)(nl + 1 - req) + 1);
-                have = strlen(req);
-            }
-            if (have >= sizeof req - 1) break;
-        }
-        close(c);
+        pthread_t th;
+        if (pthread_create(&th, NULL, host_client, (void *)(intptr_t)c)) close(c);
+        else pthread_detach(th);
     }
 }
 #endif

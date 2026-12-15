@@ -18,6 +18,12 @@ $BIN/leash-agentd -a $T/audit.log -p $PORT 2>$T/agentd.err & A=$!
 trap 'kill $D $A 2>/dev/null; rm -rf $T' EXIT
 sleep 0.5
 
+echo "concurrency"
+( printf 'STATE\n'; sleep 3 ) | nc 127.0.0.1 $PORT >/dev/null & H=$!
+sleep 0.3
+expect "STATE"                     '"loop_hz":1000'
+kill $H 2>/dev/null
+
 echo "parked (0 km/h)"
 expect "CMD hvac.temp 21"          '"verdict":"ALLOW"'
 expect "CMD door.unlock all"       '"verdict":"ALLOW"'
