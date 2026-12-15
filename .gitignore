@@ -1,0 +1,6 @@
+bin/
+var/
+.progress/
+.env
+*.key
+node_modules/

@@ -1,0 +1,21 @@
+# Leash policy: what an in-cabin AI assistant may ask the vehicle to do.
+# Anything not listed under cmd is denied.
+
+rate 5 1000                      # at most 5 commands per 1000 ms
+
+# cmd   verb            argument specs
+cmd     hvac.temp       int:16:28
+cmd     media.volume    int:0:40
+cmd     window.set      enum:fl|fr|rl|rr|all  int:0:100
+cmd     door.lock       enum:all|driver
+cmd     door.unlock     enum:all|driver
+cmd     seat.heat       enum:driver|passenger  int:0:3
+cmd     lights.cabin    enum:on|off
+
+# safety domain: the assistant has no authority here, ever
+forbid  brake.* steer.* throttle.* gear.* ota.* adas.*
+
+# guard verb          arg  max  denied-above-km/h
+guard   door.unlock    -    -    0
+guard   window.set     2    30   80
+guard   media.volume   1    25   100

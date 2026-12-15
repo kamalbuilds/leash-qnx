@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Leash Console</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 2 L21 6 V12 C21 17 17 21 12 22 C7 21 3 17 3 12 V6 Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 12 H16 M12 8 V16" stroke="currentColor" stroke-width="1.6"/></svg><span>LEASH</span><em>boundary console</em></div>
+  <div class="links">
+    <span class="lamp" id="lamp-agent"><i></i>AGENT <b id="agent-addr">-</b></span>
+    <span class="lamp" id="lamp-loop"><i></i>CONTROL LOOP <b id="loop-hz">-</b></span>
+    <span class="lamp on" id="lamp-llm"><i></i>LLM <b id="llm-name">probing</b></span>
+  </div>
+</header>
+
+<main>
+  <section id="speed">
+    <svg id="dial" viewBox="0 0 400 400" aria-label="speedometer"></svg>
+    <div class="gear"><span id="gear">-</span><small>GEAR</small></div>
+  </section>
+
+  <section id="jitter">
+    <div class="sec-head"><h2>Control loop jitter</h2><span class="unit">microseconds, 1 kHz SCHED_FIFO 50</span></div>
+    <div class="figs">
+      <div><small>MAX</small><b id="j-max">-</b></div>
+      <div><small>P99</small><b id="j-p99">-</b></div>
+      <div><small>OVERRUNS</small><b id="j-over">-</b></div>
+      <div class="cpu"><small>AGENT CPU</small><b id="a-cpu">-</b><span class="bar"><i id="cpu-bar"></i></span></div>
+    </div>
+    <canvas id="spark"></canvas>
+    <div class="legend"><span class="k-max">max</span><span class="k-p99">p99</span><span class="k-burn">agent burning CPU</span></div>
+  </section>
+
+  <section id="car">
+    <div class="sec-head"><h2>Vehicle</h2><span class="unit" id="seq">-</span></div>
+    <div class="carwrap">
+      <svg id="carsvg" viewBox="0 0 220 360" aria-label="vehicle"></svg>
+      <dl>
+        <div><dt>DOORS</dt><dd id="doors">-</dd></div>
+        <div><dt>CABIN</dt><dd id="hvac">-</dd></div>
+        <div><dt>VOLUME</dt><dd id="vol">-</dd><div class="seg" id="volbar"></div></div>
+      </dl>
+    </div>
+  </section>
+
+  <section id="chat">
+    <div class="sec-head"><h2>Driver assistant</h2><span class="unit">untrusted model, every command goes through /dev/leash</span></div>
+    <div id="log" aria-live="polite"></div>
+    <form id="form" autocomplete="off">
+      <span class="prompt">&gt;</span>
+      <input id="say" placeholder="make it warmer and turn up the music" maxlength="500" autofocus>
+      <button type="submit">Send</button>
+    </form>
+    <div class="acts">
+      <button id="b-inject" class="danger">Inject attack</button>
+      <button id="b-burn">Burn agent CPU 3s</button>
+      <button id="b-verify">Verify log</button>
+    </div>
+    <pre id="verify" hidden></pre>
+  </section>
+
+  <section id="audit">
+    <div class="sec-head"><h2>Audit chain</h2><span class="unit">BLAKE2b linked, EdDSA seal every 8</span></div>
+    <ol id="feed"></ol>
+  </section>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>
