@@ -85,13 +85,16 @@ static void *control_loop(void *arg) {
     clock_gettime(CLOCK_MONOTONIC, &next);
     uint32_t win[1000];
     int wn = 0;
+    uint64_t prev_wake = 0;
     for (;;) {
         next.tv_nsec += 1000000;
         if (next.tv_nsec >= 1000000000) { next.tv_nsec -= 1000000000; next.tv_sec++; }
         sleep_until(&next);
         uint64_t now = now_ns(CLOCK_MONOTONIC);
-        uint64_t deadline = (uint64_t)next.tv_sec * 1000000000ull + (uint64_t)next.tv_nsec;
-        uint32_t late = now > deadline ? (uint32_t)((now - deadline) / 1000) : 0;
+        /* jitter = how far this tick's interval strays from the 1 ms period */
+        uint64_t interval = prev_wake ? now - prev_wake : 1000000;
+        prev_wake = now;
+        uint32_t late = (uint32_t)((interval > 1000000 ? interval - 1000000 : 1000000 - interval) / 1000);
 
         pthread_mutex_lock(&vmx);
         veh.speed_kmh = drive_cycle((now - t0) / 1e9 + cycle_offset_s);

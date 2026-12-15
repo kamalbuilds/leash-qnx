@@ -23,6 +23,7 @@ export async function openTab(url, { w = 1920, h = 1080 } = {}) {
   const send = (method, params = {}) => new Promise((res, rej) => { const i = ++id; pending.set(i, { res, rej }); ws.send(JSON.stringify({ id: i, method, params })); });
   await send('Page.enable'); await send('Runtime.enable');
   await send('Page.bringToFront');
+  await send('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {});
   await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cdp-'));
   let frames = [], n = 0, t0 = 0, recording = false;
