@@ -4,3 +4,8 @@ var/
 .env
 *.key
 node_modules/
+film/clips/
+film/audio/
+film/*.mp4
+film/out*
+submission/*.mp4
