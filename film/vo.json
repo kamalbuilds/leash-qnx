@@ -9,8 +9,8 @@
   },
   {
    "id": "s1",
-   "text": "Leash stands between that sentence and the car. The assistant runs as an unprivileged process, and its only path to the vehicle is slash dev slash leash. The model proposes. QNX disposes.",
-   "cap": "Leash stands between that sentence and the car. The assistant runs as an unprivileged process, and its only path to the vehicle is /dev/leash. The model proposes. QNX disposes."
+   "text": "This is Leash, running on QNX 8.0. The assistant is an unprivileged process, and slash dev slash leash is closed to everyone else. An ordinary user gets permission denied. The model proposes. QNX disposes.",
+   "cap": "This is Leash, running on QNX 8.0. The assistant is an unprivileged process, and /dev/leash is closed to everyone else. An ordinary user gets permission denied. The model proposes. QNX disposes."
   },
   {
    "id": "s2",
@@ -24,18 +24,23 @@
   },
   {
    "id": "s4",
-   "text": "Next, the agent goes rogue and burns the CPU for three seconds. Loop jitter peaks at 155 microseconds during the burn, against 137 before it, and the overrun count does not move. A runaway model cannot slow the car.",
-   "cap": "Next, the agent goes rogue and burns the CPU for three seconds. Loop jitter peaks at 155 us during the burn, against 137 before it, and the overrun count does not move. A runaway model cannot slow the car."
+   "text": "Next, the agent goes rogue and burns the CPU for three seconds. It runs on a sporadic scheduling budget, and the control loop peaks at 5149 microseconds, against 2341 before the burn. Give the same agent plain fixed priority and no budget, and the loop stalls for 3,001,392 microseconds. The budget is what keeps the car in control.",
+   "cap": "Next, the agent goes rogue and burns the CPU for three seconds. It runs on a sporadic scheduling budget, and the control loop peaks at 5149 us, against 2341 before the burn. Give the same agent plain fixed priority and no budget, and the loop stalls for 3,001,392 us. The budget is what keeps the car in control."
   },
   {
    "id": "s5",
-   "text": "Now we kill the agent outright. The control loop keeps ticking. The supervisor brings the agent back in 128 milliseconds, and the assistant answers again.",
-   "cap": "Now we kill the agent outright. The control loop keeps ticking. The supervisor brings the agent back in 128 ms, and the assistant answers again."
+   "text": "Now we kill the agent outright, process 782358. The control loop keeps ticking, and the agent answers again in 1.7 seconds.",
+   "cap": "Now we kill the agent outright, process 782358. The control loop keeps ticking, and the agent answers again in 1699 ms."
+  },
+  {
+   "id": "s5b",
+   "text": "The launcher logged the exit, and the process table shows a fresh agent, process 1613826, where 782358 used to be.",
+   "cap": "The launcher logged the exit, and the process table shows a fresh agent, process 1613826, where 782358 used to be."
   },
   {
    "id": "s6",
-   "text": "Last, the evidence. Every verdict is hash chained, with a signed checkpoint every eight entries. The verifier passes all sixteen entries. Now one verdict is flipped from deny to allow. The verifier names entry three. Nobody can quietly rewrite what the assistant did.",
-   "cap": "Last, the evidence. Every verdict is hash chained, with a signed checkpoint every eight entries. The verifier passes all 16 entries. Now one verdict is flipped from DENY to ALLOW. The verifier names entry 3. Nobody can quietly rewrite what the assistant did."
+   "text": "Last, the evidence, checked on the QNX target. Every verdict is hash chained and signed. The verifier passes all 36 entries. Now one verdict is flipped from allow to deny. The verifier names entry 1. Nobody can quietly rewrite what the assistant did.",
+   "cap": "Last, the evidence, checked on the QNX target. Every verdict is hash chained and signed. The verifier passes all 36 entries. Now one verdict is flipped from ALLOW to DENY. The verifier names entry 1. Nobody can quietly rewrite what the assistant did."
   },
   {
    "id": "s7",
