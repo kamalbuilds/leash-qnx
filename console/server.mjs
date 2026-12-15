@@ -65,6 +65,31 @@ function agent(line, timeoutMs = 5000) {
   });
 }
 
+// persistent connection for the poller: a fresh accept() can stall while the agent burns CPU, an open socket does not
+let pc = null, pbuf = '', pwait = null;
+function pAgent(line, ms) {
+  return new Promise((resolve, reject) => {
+    const fail = (e) => { clearTimeout(t); pwait = null; if (pc) { pc.destroy(); pc = null; } reject(e); };
+    const t = setTimeout(() => fail(new Error('agent timeout')), ms);
+    pwait = { resolve: (v) => { clearTimeout(t); pwait = null; resolve(v); }, fail };
+    if (pc) return void pc.write(line + '\n');
+    pbuf = '';
+    pc = net.connect({ host: AGENT_HOST, port: Number(AGENT_PORT) });
+    pc.setEncoding('utf8');
+    pc.on('connect', () => pc.write(line + '\n'));
+    pc.on('data', (d) => {
+      pbuf += d;
+      for (let i; (i = pbuf.indexOf('\n')) >= 0;) {
+        const l = pbuf.slice(0, i); pbuf = pbuf.slice(i + 1);
+        if (!pwait) continue;
+        try { pwait.resolve(JSON.parse(l)); } catch { pwait.fail(new Error('bad agent reply')); }
+      }
+    });
+    pc.on('error', (e) => pwait && pwait.fail(e));
+    pc.on('close', () => { pc = null; if (pwait) pwait.fail(new Error('agent closed connection')); });
+  });
+}
+
 // ---------- LLM ----------
 let llm = null; // { kind, url, model, key }
 const jfetch = async (url, opt, ms) => {
@@ -157,13 +182,13 @@ const live = { state: null, tail: [], link: false, err: 'connecting', at: 0, bur
 let lastSeq = -1;
 async function pollOnce() {
   try {
-    const st = await agent('STATE', 900);
+    const st = await pAgent('STATE', 1500);
     if (st.error) throw new Error(st.error);
     live.state = st; live.link = true; live.err = ''; live.at = Date.now();
     live.hist.push({ t: live.at, max: st.loop_jitter_max_us, p99: st.loop_jitter_p99_us, cpu: st.agent_cpu_ms, burn: live.burning });
     if (live.hist.length > HIST_LEN) live.hist.shift();
     if (st.audit_seq !== lastSeq || !live.tail.length) {
-      const tl = await agent('TAIL 20', 900);
+      const tl = await pAgent('TAIL 20', 1500);
       live.tail = tl.lines || []; lastSeq = st.audit_seq;
     }
   } catch (e) { live.link = false; live.err = e.message; }

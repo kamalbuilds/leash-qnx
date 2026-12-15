@@ -43,6 +43,7 @@ main>section:nth-child(3n){border-right:0}
 .figs b{display:block;font:300 40px/1 var(--sans);font-variant-numeric:tabular-nums}
 .figs>div:first-child b{color:var(--accent)}
 .figs small{display:block;margin-bottom:4px}
+.figs b.bad{color:var(--deny)}
 .cpu .bar{display:block;height:4px;background:var(--faint);margin-top:6px}
 .cpu .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
 .cpu b{font-size:22px}
@@ -85,7 +86,7 @@ button:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
 button:disabled{opacity:.4;cursor:wait}
 form button{border:0;border-left:1px solid var(--line)}
 .acts{display:flex;gap:8px;margin-top:8px}
-.acts button{flex:1}
+.acts button{flex:1;white-space:nowrap;padding:10px 6px;letter-spacing:.08em}
 .acts .danger{border-color:#ff4d4d55;color:var(--deny)}
 .acts .danger:hover:not(:disabled){border-color:var(--deny);color:var(--deny);background:#ff4d4d14}
 #verify{margin-top:8px;max-height:96px;overflow:auto;font:11px/1.45 var(--mono);padding:8px 10px;border-left:3px solid var(--dim);background:#0d1318;white-space:pre-wrap}

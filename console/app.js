@@ -129,13 +129,13 @@ async function poll() {
   try {
     const r = await (await fetch('/api/snapshot', { cache: 'no-store' })).json();
     const s = r.state;
-    lamp('lamp-agent', r.link, r.link ? r.agent : 'DOWN', 'agent-addr');
+    lamp('lamp-agent', r.link, r.link ? r.agent : (r.burning ? 'BUSY' : 'DOWN'), 'agent-addr');
     if (r.llm) $('llm-name').textContent = r.llm.model;
     if (s) {
       lamp('lamp-loop', r.link && s.loop_hz > 0, s.loop_hz + ' Hz', 'loop-hz');
       drawSpeed(s.speed_kmh); $('gear').textContent = s.gear;
       drawCar(s);
-      $('j-max').textContent = s.loop_jitter_max_us; $('j-p99').textContent = s.loop_jitter_p99_us; $('j-over').textContent = s.loop_overruns;
+      $('j-max').textContent = s.loop_jitter_max_us; $('j-p99').textContent = s.loop_jitter_p99_us; $('j-over').textContent = s.loop_overruns; $('j-over').classList.toggle('bad', s.loop_overruns > 0);
       const cpu = s.agent_cpu_ms;
       $('a-cpu').textContent = cpu == null ? '-' : cpu + ' ms';
       $('cpu-bar').style.width = cpu == null ? '0' : Math.min(100, cpu / 30) + '%';

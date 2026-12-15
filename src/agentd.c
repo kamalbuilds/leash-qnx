@@ -140,6 +140,11 @@ static void *client(void *arg) {
                     if (lf >= 0) close(lf);
                     lf = -1;
                     dprintf(c, "{\"error\":\"leashd unreachable at %s\"}\n", LEASH_PATH);
+                } else if (!strcmp(buf, "STATE") && (nl = strrchr(out, '}')) != NULL) {
+                    *nl = 0;
+                    dprintf(c, "%s,\"agent_cpu_ms\":%llu,\"agent_sporadic\":%s}\n", out,
+                            (unsigned long long)(now_ns(CLOCK_PROCESS_CPUTIME_ID) / 1000000), use_sporadic ? "true" : "false");
+                    nl = strchr(buf, 0);
                 } else {
                     dprintf(c, "%s", out);
                 }

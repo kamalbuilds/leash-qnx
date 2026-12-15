@@ -1,0 +1,11 @@
+{
+ "vo": "/Users/kamal/Desktop/qnx-hack/leash/film/vo-test.json",
+ "beats": [
+  {
+   "clip": "/Users/kamal/Desktop/qnx-hack/leash/film/clips/term-test.mp4",
+   "ss": 2,
+   "t": 10,
+   "vo": "t1"
+  }
+ ]
+}
