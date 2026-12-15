@@ -43,7 +43,7 @@ Every verdict, allowed or denied, lands in the audit chain with the caller's pid
 | `SCHED_FIFO` 1 kHz loop with absolute `clock_nanosleep` | `src/leashd.c` `control_loop()` | The vehicle side measures its own lateness every tick (window max, p99, overruns) and reports it live. |
 | CPU runmask (`ThreadCtl(_NTO_TCTL_RUNMASK)`) | `control_loop()`, `apply_sched()` | Loop and assistant share one core on purpose, so the budget is the only thing protecting the loop. |
 | Privilege separation | `src/agentd.c` `main()` | agentd binds its port, then drops to uid/gid 100 and proves it cannot regain root. |
-| Supervised restart | `etc/slm-leash.xml`, `scripts/qnx-image.sh` | Kill the assistant mid-sentence; it comes back, the control loop never notices. |
+| Supervised restart at boot | `scripts/leash-start.sh`, `scripts/qnx-image.sh` (mkqnximage) | Kill the assistant mid-sentence; its supervisor relaunches it, the control loop never notices. |
 
 ## Build and run
 

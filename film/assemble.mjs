@@ -37,11 +37,13 @@ film.beats.forEach((b, i) => {
   const v = b.vo ? segs[b.vo] : null;
   const wav = v ? path.join(here, 'audio', v.id + '.wav') : null;
   const ad = wav ? dur(wav) : 0;
-  const srcLen = b.t ?? (dur(b.clip) - (b.ss ?? 0));
+  const sp = b.startpad ?? 0;
+  const srcLen = (b.t ?? (dur(b.clip) - (b.ss ?? 0))) + sp;
   const D = Math.max(srcLen, v ? ad + lead + (b.pad ?? 0.45) : 0, b.min ?? 0);
   const o = path.join(work, 'beat' + String(i).padStart(2, '0') + '.mp4');
   const vf = [];
   if (b.speed) vf.push('setpts=PTS/' + b.speed);
+  if (sp) vf.push('tpad=start_mode=clone:start_duration=' + sp);
   vf.push('fps=30', 'scale=1920:1080:force_original_aspect_ratio=decrease', 'pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=0x07090c', 'tpad=stop_mode=clone:stop_duration=' + D.toFixed(3), 'format=yuv420p');
   const args = ['-y', '-v', 'error'];
   if (b.ss) args.push('-ss', String(b.ss));

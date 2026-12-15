@@ -24,8 +24,8 @@
   },
   {
    "id": "s4",
-   "text": "Next, the agent goes rogue and burns the CPU for three seconds. It really burns 3032 milliseconds. Loop jitter peaks at 182 microseconds during the burn, against 182 before it, and the overrun count does not move. A runaway model cannot slow the car.",
-   "cap": "Next, the agent goes rogue and burns the CPU for three seconds. It really burns 3032 ms. Loop jitter peaks at 182 us during the burn, against 182 before it, and the overrun count does not move. A runaway model cannot slow the car."
+   "text": "Next, the agent goes rogue and burns the CPU for three seconds. Loop jitter peaks at 155 microseconds during the burn, against 137 before it, and the overrun count does not move. A runaway model cannot slow the car.",
+   "cap": "Next, the agent goes rogue and burns the CPU for three seconds. Loop jitter peaks at 155 us during the burn, against 137 before it, and the overrun count does not move. A runaway model cannot slow the car."
   },
   {
    "id": "s5",

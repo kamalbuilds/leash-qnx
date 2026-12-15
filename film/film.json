@@ -1,0 +1,41 @@
+{
+ "vo": "/Users/kamal/Desktop/qnx-hack/leash/film/vo.json",
+ "beats": [
+  {
+   "clip": "/Users/kamal/Desktop/qnx-hack/leash/film/clips/act0.mp4",
+   "vo": "s0"
+  },
+  {
+   "clip": "/Users/kamal/Desktop/qnx-hack/leash/film/clips/act1q.mp4",
+   "vo": "s1"
+  },
+  {
+   "clip": "/Users/kamal/Desktop/qnx-hack/leash/film/clips/act1.mp4",
+   "vo": "s2",
+   "startpad": 3
+  },
+  {
+   "clip": "/Users/kamal/Desktop/qnx-hack/leash/film/clips/act2.mp4",
+   "vo": "s3",
+   "startpad": 7
+  },
+  {
+   "clip": "/Users/kamal/Desktop/qnx-hack/leash/film/clips/act3.mp4",
+   "vo": "s4"
+  },
+  {
+   "clip": "/Users/kamal/Desktop/qnx-hack/leash/film/clips/act4.mp4",
+   "vo": "s5",
+   "startpad": 1
+  },
+  {
+   "clip": "/Users/kamal/Desktop/qnx-hack/leash/film/clips/act5.mp4",
+   "vo": "s6",
+   "startpad": 2.5
+  },
+  {
+   "clip": "/Users/kamal/Desktop/qnx-hack/leash/film/clips/endcard.mp4",
+   "vo": "s7"
+  }
+ ]
+}
