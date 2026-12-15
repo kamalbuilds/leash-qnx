@@ -8,10 +8,10 @@ AI assistants are moving into the cockpit. They understand "I'm cold and the mus
  driver speech ──▶ LLM (untrusted, infotainment)
                      │ proposed commands over TCP
                      ▼
-             leash-agentd            uid 100, SCHED_SPORADIC 1 ms / 10 ms budget
+             leash-agentd            uid agent, SCHED_SPORADIC 1 ms / 10 ms budget
                      │ write("CMD door.unlock all")   ── QNX message passing
                      ▼
-          /dev/leash  (resource manager, root:100 0660)
+          /dev/leash  (resource manager, root:agent 0660)
              leashd  ─ policy: default deny, ranges, speed gates, rate limit, forbidden safety domain
                      ─ 1 kHz vehicle control loop, SCHED_FIFO 50, lateness measured every tick
                      ─ audit chain: BLAKE2b link per decision, EdDSA checkpoint every 8
@@ -42,8 +42,20 @@ Every verdict, allowed or denied, lands in the audit chain with the caller's pid
 | `SCHED_SPORADIC` execution budget | `src/agentd.c` `apply_sched()` | The assistant bursts at priority 55 for responsiveness, then drops to priority 1 after 1 ms of each 10 ms period. A runaway model cannot starve the control loop. |
 | `SCHED_FIFO` 1 kHz loop with absolute `clock_nanosleep` | `src/leashd.c` `control_loop()` | The vehicle side measures its own lateness every tick (window max, p99, overruns) and reports it live. |
 | CPU runmask (`ThreadCtl(_NTO_TCTL_RUNMASK)`) | `control_loop()`, `apply_sched()` | Loop and assistant share one core on purpose, so the budget is the only thing protecting the loop. |
-| Privilege separation | `src/agentd.c` `main()` | agentd binds its port, then drops to uid/gid 100 and proves it cannot regain root. |
-| Supervised restart at boot | `scripts/leash-start.sh`, `scripts/qnx-image.sh` (mkqnximage) | Kill the assistant mid-sentence; its supervisor relaunches it, the control loop never notices. |
+| Privilege separation | `src/agentd.c` `main()` | agentd binds its port, then drops to the `agent` uid/gid (1007 on the image) and proves it cannot regain root. |
+| Supervised restart at boot | `scripts/leash-start.sh`, `scripts/qnx-image.sh` (mkqnximage) | Kill the assistant mid-sentence; its supervisor relaunches it in about 1.1 s, the control loop never notices. |
+
+## Measured on QNX 8.0
+
+QNX SDP 8.0 x86_64 guest under QEMU, agent burning CPU for 3 s through the TCP port. Tables and raw output: `.progress/qnx-results.md`.
+
+| Agent scheduling | Control loop worst 1 s window | p99 |
+|---|---|---|
+| idle | 2.7 to 5.3 ms | 2.2 ms |
+| SCHED_SPORADIC 1 ms / 10 ms (default) | 5.2 to 6.6 ms | 5.1 ms |
+| plain SCHED_FIFO 55, no budget | 3,000,052 us (loop stalled for the whole burn) | 2.3 ms |
+
+`kill -9` on the agent: back in 1.1 s while `loop_ticks` keeps counting. `leash-verify` on the target: `INTACT 18 entries, 2 signed checkpoints` for the real log, `TAMPERED entry 1` after one ALLOW is changed to DENY. A non-agent uid gets `Permission denied` on `/dev/leash`.
 
 ## Build and run
 

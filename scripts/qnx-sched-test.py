@@ -29,6 +29,7 @@ def phase(name, port, burn_ms, idle_s=0):
     after=req(ctl,'STATE')
     ok=[x for x in samples if 'loop_ticks' in x]
     return dict(name=name,port=port,burn=burn,before=before,after=after,
+      peak_sample=max(ok,key=lambda x:x['loop_jitter_max_us']),
       win_max_peak=max(x['loop_jitter_max_us'] for x in ok), win_p99_peak=max(x['loop_jitter_p99_us'] for x in ok),
       all_max_before=before['loop_jitter_max_all_us'], all_max_after=after['loop_jitter_max_all_us'],
       overruns_before=before['loop_overruns'], overruns_after=after['loop_overruns'],

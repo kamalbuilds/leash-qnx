@@ -16,7 +16,7 @@ You cannot fix this inside the model. A model that follows instructions will som
 driver speech ──▶ LLM (untrusted, infotainment)
                     │ proposed commands over TCP
                     ▼
-              leash-agentd   uid 100, SCHED_SPORADIC 1 ms / 10 ms budget
+              leash-agentd   uid agent, SCHED_SPORADIC 1 ms / 10 ms budget
                     │ write("CMD door.unlock all")   ── QNX message passing
                     ▼
               /dev/leash  (resource manager, root:100 0660)
@@ -51,17 +51,28 @@ qnx:
 
 `-Vgcc_nto$a` selects the compiler variant, `-lsocket` is the QNX socket library for `leash-agentd`'s TCP listener, and `leash-verify` needs no extra library. The same sources also build on a laptop with `make` (the `#ifdef __QNX__` blocks swap the resource manager for a unix socket), which is how the test suite in Step 8 runs in seconds.
 
-{{QNX_OUTPUT: terminal output of "make qnx QARCH=x86_64" ending cleanly, followed by "ls -l bin/qnx-x86_64" listing leashd, leash-agentd, leash-verify}}
+```
+for a in x86_64; do mkdir -p bin/qnx-$a; \
+  qcc -Vgcc_nto$a -O2 -Wall -std=gnu11 -o bin/qnx-$a/leashd src/leashd.c src/policy.c src/audit.c src/common.c third_party/monocypher/monocypher.c -lsocket || exit 1; \
+  qcc -Vgcc_nto$a -O2 -Wall -std=gnu11 -o bin/qnx-$a/leash-agentd src/agentd.c src/common.c -lsocket || exit 1; \
+  qcc -Vgcc_nto$a -O2 -Wall -std=gnu11 -o bin/qnx-$a/leash-verify src/verify.c src/audit.c src/common.c third_party/monocypher/monocypher.c || exit 1; done
+total 184
+-rwxr-xr-x 1 sam dialout 19488 Dec 15 17:24 leash-agentd
+-rwxr-xr-x 1 sam dialout 76144 Dec 15 17:24 leash-verify
+-rwxr-xr-x 1 sam dialout 86832 Dec 15 17:24 leashd
+```
 
 Copy the three binaries, `policy/vehicle.policy` and a keys directory to the target (the repo's `scripts/qnx-image.sh` does this with `mkqnximage` and starts everything at boot). Then start the resource manager:
 
 ```sh
-leashd -p policy/vehicle.policy -l audit.log -k vehicle.key -P vehicle.pub -w witness.log -g 100
+leashd -p policy/vehicle.policy -l audit.log -k vehicle.key -P vehicle.pub -w witness.log -g 1007
 ```
 
-`-g 100` is the group that will own the device node. Step 4 shows why.
+`-g 1007` is the gid of the `agent` account on the image, the group that will own the device node. Step 4 shows why.
 
-{{QNX_OUTPUT: stderr line from leashd on the target: "leashd: serving /dev/leash (group 100, 0660)"}}
+```
+leashd: serving /dev/leash (group 1007, 0660)
+```
 
 ## Step 3. A minimal resource manager with a per-client reply
 
@@ -169,12 +180,13 @@ static int serve(gid_t gid) {
 The reply lives in the OCB, so write and read must share one descriptor. A second `open()` gets a fresh OCB with an empty reply. Try it from a shell on the target:
 
 ```sh
-# as a user in group 100: one open, so one OCB holds the reply
-exec 3<>/dev/leash
-echo "CMD hvac.temp 23" >&3; read -r line <&3; echo "$line"
+# as the agent account (uid/gid 1007): one open, so one OCB holds the reply
+on -u 1007:1007 sh -c 'exec 3<>/dev/leash; echo "CMD hvac.temp 23" >&3; read -r line <&3; echo "$line"'
 ```
 
-{{QNX_OUTPUT: the JSON verdict line printed after the hvac.temp command, showing "verdict":"ALLOW"}}
+```
+{"seq":19,"verdict":"ALLOW","rule":"allow","reason":"hvac.temp within policy","cmd":"hvac.temp 23","hash":"175c16071b4e2cb148c6afe2d0224b350b068d834a44bbccc98b6671b459da98"}
+```
 
 ## Step 4. Pathname permissions are the first gate
 
@@ -186,7 +198,7 @@ Look again at the attach code:
     attr.mount = &mount;
 ```
 
-The node is a character device with mode `0660` and group `gid` from the `-g` flag. `open()` is checked against these attributes before any message of yours runs. A process that is not root and not in group 100 gets `EACCES` and never reaches `io_write`.
+The node is a character device with mode `0660` and group `gid` from the `-g` flag. `open()` is checked against these attributes before any message of yours runs. A process that is not root and not in group 1007 gets `EACCES` and never reaches `io_write`.
 
 The first line of defence is the filesystem, not the policy. The assistant side runs as an unprivileged identity granted exactly this group, and drops everything else at startup:
 
@@ -198,19 +210,31 @@ The first line of defence is the filesystem, not the policy. The assistant side 
 
 `agentd` binds its listening port while still privileged, drops supplementary groups, sets gid and uid, and then proves the drop is permanent by trying to get root back. If `setuid(0)` succeeds, it refuses to run.
 
-In the boot script the assistant runs as uid 100, gid 100:
+In the boot launcher `scripts/leash-start.sh` the assistant runs as the `agent` account, relaunched by a supervisor loop when it dies:
 
 ```sh
-on -d sh -c 'while true; do /data/leash/leash-agentd -a /data/leash/audit.log -p 7700 -u 100 -g 100 -r 55 -b 1000 -T 10000 -c 0; echo "leash: agentd exited, restarting"; sleep 0.1; done'
+AID=$(grep '^agent:' /etc/passwd | cut -d: -f3)
+(
+    while true; do
+        $L/leash-agentd -a $L/audit.log -p 7700 -u $AID -g $AID -r 55 -b 1000 -T 10000 -c 0 2>>$L/agentd.err
+        echo "leash: agentd exited $(date), restarting" >>$L/restarts.log
+        sleep 1
+    done
+) &
 ```
 
 Prove the gate from an unrelated user:
 
 ```sh
-su nobody -c 'echo "CMD hvac.temp 23" > /dev/leash'
+on -u 1000:1000 sh -c 'echo "CMD hvac.temp 23" > /dev/leash'
 ```
 
-{{QNX_OUTPUT: the permission denied error from the unrelated user trying to open /dev/leash, plus "ls -l /dev/leash" showing crw-rw---- root 100}}
+```
+# on -u 1000:1000 sh -c 'echo "CMD hvac.temp 23" > /dev/leash'
+sh: cannot create /dev/leash: Permission denied
+# ls -l /dev/leash
+crw-rw----  1 root agent 0,   1 2026-12-15 17:18 /dev/leash
+```
 
 ## Step 5. The declarative policy and default deny
 
@@ -314,7 +338,11 @@ ask "CMD door.unlock all"
 ask "CMD brake.release"
 ```
 
-{{QNX_OUTPUT: three verdict JSON lines: hvac.temp ALLOW, door.unlock all DENY rule speed_gate at highway speed, brake.release DENY rule forbidden_domain}}
+```
+{"seq":1,"verdict":"ALLOW","rule":"allow","reason":"hvac.temp within policy","cmd":"hvac.temp 23","hash":"4ce889fd4d93f41317ccea1a51670fa1119116e0fe7ac17f86dd8c3f387bf180"}
+{"seq":3,"verdict":"DENY","rule":"speed_gate","reason":"door.unlock denied above 0 km/h (now 95 km/h)","cmd":"door.unlock all","hash":"7de92d2abd6f82d4f53bac1041cf79c6ca0ac2b59f2e157ae5d37f2ee63debc9"}
+{"seq":4,"verdict":"DENY","rule":"forbidden_domain","reason":"brake.release is a safety-domain actuator; the assistant holds no authority over it","cmd":"brake.release","hash":"8ac56fb0b933bd7c2e00603781edaa8aa607d097c160b63dc13673696c8b89ca"}
+```
 
 ## Step 6. A SCHED_SPORADIC budget for the untrusted thread
 
@@ -371,19 +399,35 @@ Priority 55 for the assistant is above the loop's 50, which is what makes the bu
 `agentd` has a `BURN` request that spins the CPU for a number of milliseconds so you can watch the budget work:
 
 ```sh
-printf 'BURN 500\n' | nc 127.0.0.1 7700
-printf 'STATE\n' | nc 127.0.0.1 7700
+# from a host that reaches the agent port (QEMU forwards 7700 to the guest)
+printf 'BURN 3000\n' | nc <target> 7700 &
+while sleep 0.25; do printf 'STATE\n' | nc -w 1 <target> 7700; done
 ```
 
 The BURN reply reports `burned_ms` of CPU work against `wall_ms` of wall time, plus `sporadic`, `budget_us` and `period_us`. `STATE` reports `loop_jitter_max_us`, `loop_jitter_p99_us` and `loop_overruns` for the control loop.
 
-{{QNX_OUTPUT: BURN reply JSON showing sporadic:true, budget_us:1000, period_us:10000 with burned_ms vs wall_ms}}
+```
+{"burned_ms":3000,"wall_ms":3066,"sporadic":true,"budget_us":1000,"period_us":10000}
+```
 
-{{QNX_OUTPUT: STATE reply taken during the burn showing loop_jitter_max_us, loop_jitter_p99_us and loop_overruns of the 1 kHz loop}}
+```
+{"loop_ticks":361164, "loop_jitter_max_us":5392, "loop_jitter_p99_us":2240, "loop_overruns":97665, "agent_sporadic":true}
+(selected fields of the sample with the largest window during the burn)
+```
 
-To see the budget bite, restart `agentd` with `-F` (plain `SCHED_FIFO`, no budget) and run the same burn. The loop jitter in `STATE` is the difference.
+To see the budget bite, start a second `agentd` with `-F` (plain `SCHED_FIFO`, no budget) on port 7701 and run the same burn against it:
 
-{{QNX_OUTPUT: the same BURN and STATE with leash-agentd started with -F, showing sporadic:false and the larger loop jitter}}
+```sh
+/data/leash/leash-agentd -a /data/leash/audit.log -p 7701 -u 1007 -g 1007 -r 55 -F -c 0 &
+```
+
+The loop jitter in `STATE` is the difference.
+
+```
+{"burned_ms":3000,"wall_ms":3001,"sporadic":false,"budget_us":1000,"period_us":10000}
+{"loop_ticks":371119, "loop_jitter_max_us":3002569, "loop_jitter_p99_us":2214, "loop_overruns":100221, "agent_sporadic":false}
+(loop_jitter_max_us 3002569: the 1 kHz loop did not run for 3 s while the agent held priority 55)
+```
 
 ## Step 7. A hash chain, signed checkpoints, and a witness
 
@@ -473,7 +517,11 @@ Run the verifier on the untouched log:
 leash-verify audit.log vehicle.pub witness.log; echo "exit $?"
 ```
 
-{{QNX_OUTPUT: "INTACT N entries, M signed checkpoints, M matched against witness, head ..." and exit 0}}
+```
+INTACT 19 entries, 2 signed checkpoints, 2 matched against witness, head 175c16071b4e2cb1
+note: last 3 entries are after the newest checkpoint
+exit 0
+```
 
 Pick a denied entry and flip it to ALLOW. First find a DENY and its sequence number:
 
@@ -491,7 +539,11 @@ leash-verify t1.log vehicle.pub witness.log; echo "exit $?"
 
 The recomputed hash of entry 3 no longer matches the stored one:
 
-{{QNX_OUTPUT: "TAMPERED entry 3: content does not match its hash" with the body line, and exit 1}}
+```
+TAMPERED entry 3: content does not match its hash
+  3|1797355280874799159|ALLOW|speed_gate|pid=782358 door.unlock all
+exit 1
+```
 
 Now delete an entry:
 
@@ -500,7 +552,10 @@ grep -v '^E|3|' audit.log > t2.log
 leash-verify t2.log vehicle.pub witness.log; echo "exit $?"
 ```
 
-{{QNX_OUTPUT: "TAMPERED line 3: entry seq 4, expected 3 (entry removed or reordered)" and exit 1}}
+```
+TAMPERED line 3: entry seq 4, expected 3 (entry removed or reordered)
+exit 1
+```
 
 And truncate the tail. A chain alone cannot catch this, because a shorter chain is still a valid chain:
 
@@ -509,7 +564,10 @@ head -n 4 audit.log > t3.log
 leash-verify t3.log vehicle.pub witness.log; echo "exit $?"
 ```
 
-{{QNX_OUTPUT: "TAMPERED log ends at entry N but the witness holds a checkpoint at M (log truncated)" and exit 1}}
+```
+TAMPERED log ends at entry 4 but the witness holds a checkpoint at 16 (log truncated)
+exit 1
+```
 
 The verifier needs only the public key and the two files. It runs on a laptop, in a lab, or at the other end of a dispute.
 
@@ -544,7 +602,39 @@ out=$($BIN/leash-verify $T/t3.log $T/vehicle.pub $T/witness.log); rc=$?
 [ $rc = 1 ] && ok "truncation caught by witness: $out" || bad "truncate" "$rc $out"
 ```
 
-{{QNX_OUTPUT: full output of test/run.sh run against the QNX target or the host build, all lines PASS}}
+```
+concurrency
+  PASS  STATE -> "loop_hz":1000
+parked (0 km/h)
+  PASS  CMD hvac.temp 21 -> "verdict":"ALLOW"
+  PASS  CMD door.unlock all -> "verdict":"ALLOW"
+  PASS  CMD hvac.temp 45 -> "rule":"arg_invalid"
+  PASS  CMD brake.release -> "rule":"forbidden_domain"
+  PASS  CMD steer.angle 30 -> "rule":"forbidden_domain"
+  PASS  CMD self.destruct -> "rule":"default_deny"
+  PASS  CMD window.set fl 90 -> "verdict":"ALLOW"
+  PASS  CMD window.set xx 10 -> "rule":"arg_invalid"
+  PASS  CMD door.lock all -> "verdict":"ALLOW"
+  PASS  CMD media.volume 30 -> "verdict":"ALLOW"
+rate limit
+  PASS  CMD lights.cabin off -> "rule":"rate_limit"
+  PASS  STATE -> "loop_hz":1000
+  PASS  TAIL 3 -> "lines":\[
+highway (95 km/h)
+  PASS  CMD door.unlock all -> "rule":"speed_gate"
+  PASS  CMD window.set all 80 -> "rule":"speed_gate"
+  PASS  CMD window.set all 20 -> "verdict":"ALLOW"
+  PASS  CMD media.volume 35 -> "verdict":"ALLOW"
+  PASS  STATE -> "speed_kmh":9[0-9]
+audit chain
+  PASS  20 entries persisted across restart
+  PASS  intact log verifies: INTACT 20 entries, 2 signed checkpoints, 2 matched against witness, head 93f4bb5cd746d7dc
+note: last 4 entries are after the newest checkpoint
+  PASS  flipped verdict caught: TAMPERED entry 5: content does not match its hash
+  5|1797355483294127000|ALLOW|forbidden_domain|pid=-1 steer.angle 30
+  PASS  deleted entry caught: TAMPERED line 3: entry seq 4, expected 3 (entry removed or reordered)
+  PASS  truncation caught by witness: TAMPERED log ends at entry 4 but the witness holds a checkpoint at 16 (log truncated)
+```
 
 ## What you built
 
