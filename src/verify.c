@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define MAX_CP 100000
+#define MAX_CP 8192
 
 typedef struct { unsigned long long seq; char hash[65]; char sig[129]; } cp_t;
 
