@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 BIN=${BIN:-bin}
 PORT=${PORT:-7711}
 T=$(mktemp -d)
+export LEASH_SOCK=$T/leash.sock
 fail=0
 ok()  { printf '  PASS  %s\n' "$1"; }
 bad() { printf '  FAIL  %s\n        got: %s\n' "$1" "$2"; fail=1; }

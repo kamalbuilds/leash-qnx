@@ -244,7 +244,7 @@ static int serve(gid_t gid) {
     struct sockaddr_un a = { .sun_family = AF_UNIX };
     snprintf(a.sun_path, sizeof a.sun_path, "%s", LEASH_PATH);
     unlink(LEASH_PATH);
-    if (s < 0 || bind(s, (struct sockaddr *)&a, sizeof a) || listen(s, 16)) { perror(LEASH_PATH); return 1; }
+    if (s < 0 || bind(s, (struct sockaddr *)&a, sizeof a) || listen(s, 16)) { perror("bind"); return 1; }
     fprintf(stderr, "leashd: serving %s (host build)\n", LEASH_PATH);
     for (;;) {
         int c = accept(s, NULL, NULL);

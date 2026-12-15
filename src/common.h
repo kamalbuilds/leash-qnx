@@ -2,6 +2,7 @@
 #define LEASH_COMMON_H
 #include <stddef.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <time.h>
 
 #define LEASH_MAX_REQ   512
@@ -11,7 +12,7 @@
 #ifdef __QNX__
 #define LEASH_PATH "/dev/leash"
 #else
-#define LEASH_PATH "/tmp/leash.sock"
+#define LEASH_PATH (getenv("LEASH_SOCK") ? getenv("LEASH_SOCK") : "/tmp/leash.sock")
 #endif
 
 static inline uint64_t now_ns(int clk) {

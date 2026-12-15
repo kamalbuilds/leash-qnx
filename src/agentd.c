@@ -139,7 +139,7 @@ static void *client(void *arg) {
                 if (lf < 0 || leash_call(lf, buf, out, sizeof out) != 0) {
                     if (lf >= 0) close(lf);
                     lf = -1;
-                    dprintf(c, "{\"error\":\"leashd unreachable at %s\"}\n", LEASH_PATH);
+                    dprintf(c, "{\"error\":\"leashd unreachable\"}\n");
                 } else if (!strcmp(buf, "STATE") && (nl = strrchr(out, '}')) != NULL) {
                     *nl = 0;
                     dprintf(c, "%s,\"agent_cpu_ms\":%llu,\"agent_sporadic\":%s}\n", out,
