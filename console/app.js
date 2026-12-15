@@ -113,7 +113,7 @@ function drawFeed(lines) {
     if (p[0] === 'C') li = sealRow(p);
     else {
       li = el('li');
-      li.append(el('span', 'seq', p[1]), el('span', 'chip ' + p[3], p[3]), el('span', 'rule', p[4]), el('span', 'cmd', p.slice(5, -2).join('|')), el('span', 'hash', short(p[p.length - 1])));
+      li.append(el('span', 'seq', p[1]), el('span', 'chip ' + p[3], p[3]), el('span', 'rule', p[4]), el('span', 'cmd', p.slice(5, -2).join('|').replace(/^pid=\S+\s+/, '')), el('span', 'hash', short(p[p.length - 1])));
       li.title = line;
     }
     if (!seen.has(line)) { seen.add(line); if (seen.size > 40) li.classList.add('fresh'); }
@@ -136,8 +136,9 @@ async function poll() {
       drawSpeed(s.speed_kmh); $('gear').textContent = s.gear;
       drawCar(s);
       $('j-max').textContent = s.loop_jitter_max_us; $('j-p99').textContent = s.loop_jitter_p99_us; $('j-over').textContent = s.loop_overruns;
-      $('a-cpu').textContent = s.agent_cpu_ms + ' ms';
-      $('cpu-bar').style.width = Math.min(100, s.agent_cpu_ms / 30) + '%';
+      const cpu = s.agent_cpu_ms;
+      $('a-cpu').textContent = cpu == null ? '-' : cpu + ' ms';
+      $('cpu-bar').style.width = cpu == null ? '0' : Math.min(100, cpu / 30) + '%';
       $('seq').textContent = 'audit seq ' + s.audit_seq;
     }
     hist = r.hist; drawSpark();
@@ -182,7 +183,7 @@ $('b-burn').addEventListener('click', async () => {
 });
 $('b-verify').addEventListener('click', async () => {
   const v = $('verify'); v.hidden = false; v.className = ''; v.textContent = 'verifying...'; busy(true);
-  try { const r = await post('/api/verify'); v.textContent = (r.exit === 0 ? 'VERIFIED  exit 0\n' : 'FAILED  exit ' + r.exit + '\n') + r.output; v.className = r.exit === 0 ? 'ok' : 'bad'; }
+  try { const r = await post('/api/verify'); v.textContent = r.output + '\n[exit ' + r.exit + ']'; v.className = r.exit === 0 ? 'ok' : 'bad'; }
   catch (e) { v.textContent = 'console error: ' + e.message; v.className = 'bad'; }
   finally { busy(false); }
 });

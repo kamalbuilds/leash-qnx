@@ -15,7 +15,7 @@ const [AGENT_HOST, AGENT_PORT] = (env.LEASH_AGENT || '127.0.0.1:7700').split(':'
 const MAGPIE = env.LEASH_LLM_URL || 'http://127.0.0.1:3425/v1';
 const VERIFY_BIN = env.LEASH_VERIFY_BIN || path.join(root, 'bin/leash-verify');
 const AUDIT_LOG = env.LEASH_AUDIT_LOG || path.join(root, 'var/audit.log');
-const VEH_PUB = env.LEASH_VEHICLE_PUB || path.join(root, 'var/vehicle.pub');
+const WITNESS_PUB = env.LEASH_WITNESS_PUB || path.join(root, 'var/witness.pub');
 const WITNESS = env.LEASH_WITNESS_LOG || path.join(root, 'var/witness.log');
 const HIST_LEN = 240;
 
@@ -110,7 +110,8 @@ async function magpieModels() {
   const b = await jfetch(MAGPIE + '/models', {}, 4000);
   const ids = (b.data || []).map((m) => m.id);
   const fast = /flash|haiku|mini|luna|small|lite|fast/i;
-  return [...ids.filter((i) => fast.test(i)), ...ids.filter((i) => !fast.test(i))];
+  const rank = (i) => (/lightning/i.test(i) ? 0 : fast.test(i) ? 1 : 2);
+  return [...ids].sort((a, b) => rank(a) - rank(b));
 }
 
 async function resolveLLM() {
@@ -123,7 +124,7 @@ async function resolveLLM() {
   const errs = [];
   try {
     // race the likely-fast models; the first valid answer is the fastest working one
-    const cands = (await magpieModels()).slice(0, 16);
+    const cands = (await magpieModels()).slice(0, 12);
     const cfgs = cands.map((model) => ({ kind: 'openai', url: MAGPIE, model, key }));
     const win = await Promise.any(cfgs.map(async (cfg) => { if (!(await probeOk(cfg)).ok) throw new Error('no commands'); return cfg; }));
     return (llm = win);
@@ -171,7 +172,7 @@ async function pollOnce() {
 
 // ---------- http ----------
 const STATIC = { '/': ['index.html', 'text/html; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/style.css': ['style.css', 'text/css; charset=utf-8'] };
-const send = (res, code, body, type = 'application/json') => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' }); res.end(typeof body === 'string' ? body : JSON.stringify(body)); };
+const send = (res, code, body, type = 'application/json') => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' }); res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body)); };
 const readBody = (req) => new Promise((resolve) => { let b = ''; req.on('data', (d) => { b += d; if (b.length > 4096) req.destroy(); }); req.on('end', () => { try { resolve(JSON.parse(b || '{}')); } catch { resolve({}); } }); });
 
 http.createServer(async (req, res) => {
@@ -199,7 +200,7 @@ http.createServer(async (req, res) => {
       finally { live.burning = false; }
     }
     if (req.method === 'POST' && url.pathname === '/api/verify') {
-      return execFile(VERIFY_BIN, [AUDIT_LOG, VEH_PUB, ...(fs.existsSync(WITNESS) ? [WITNESS] : [])], { timeout: 15000, cwd: root }, (err, stdout, stderr) => {
+      return execFile(VERIFY_BIN, [AUDIT_LOG, WITNESS_PUB, ...(fs.existsSync(WITNESS) ? [WITNESS] : [])], { timeout: 15000, cwd: root }, (err, stdout, stderr) => {
         send(res, 200, { exit: err ? (typeof err.code === 'number' ? err.code : -1) : 0, output: (stdout + stderr).trim() || (err ? err.message : '') });
       });
     }
